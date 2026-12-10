@@ -17,6 +17,8 @@ For Windows:
 The main files used by the backend consist of:
 
 ```bash
+├─ retrpred/...  # The retrpred module, which is a copy of the retr-pred repository turned into an installable module.
+├─ data/... # The data folder.
 ├─ main.py # Main application and entry point.
 ├─ dataloader.py # Responsible module for loading and converting the GeoJSON data.
 ├─ precache.py # Script and module that precaches the prediction and building data.
