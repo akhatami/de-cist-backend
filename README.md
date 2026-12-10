@@ -15,14 +15,11 @@ For Windows:
 ## API
 
 
-
-
-
 ### `GET` `/api/retrofits/`
 Gets the retrofitted buildings for a particular user.
 
 #### Parameters
-- `user_id` (query, `string`)
+- user_id (query, `string`)
 
 #### Returns
 Building GeoJSON features of buildings retrofitted before by the user.
@@ -34,11 +31,11 @@ Building GeoJSON features of buildings retrofitted before by the user.
 **Get Buildings**
 
 #### Query Parameters
-- `user_id` (query, `string`)
+- user_id (query, `string`)
 
 #### Request Body
-  - `coordinates` (`array[array[number, number]]`) 
-  - `square_id` (`number`) *(optional)*
+  - coordinates (`array[array[number, number]]`)  (a list of pairs of numbers as [[lon, lat], ...])
+  - square_id (`number`) *(optional)*
 
 #### Returns
 Building GeoJSON features within the square.
@@ -49,7 +46,7 @@ Building GeoJSON features within the square.
 **Reset User**
 
 #### Query Parameters
-- `user_id` (query, `string`)
+- user_id (query, `string`)
 
 ---
 
@@ -57,29 +54,29 @@ Building GeoJSON features within the square.
 Gets the predictions for the given buildings. If there is nothing to predict, e.g. in the case of default settings for the predictions, then no predictions values are returned. The front-end interprets this as a reset for those buildings.
 
 #### Query Parameters
-- `user_id` (query, `string`)
+- user_id (query, `string`)
 
 #### Request Body
-  - `buildings` (`array`)
-  - `r_package` (`object`)
-    - `name` (`string | null`)
-    - `values` (`object[string, number]`)
-  - `r_active` (`array[object]`)
-    - `name` (`string`)
-    - `retro_type` (`"heating" | "cooling"`)
-    - `params` (`object[string, number]`) *(optional)*
-  - `square_id` (`any`) *(optional)*
+  - buildings (`array`)
+  - r_package (`object`)
+    - name (`string | null`)
+    - values (`object[string, number]`)
+  - r_active (`array[object]`)
+    - name (`string`)
+    - retro_type (`"heating" | "cooling"`)
+    - params (`object[string, number]`) *(optional)*
+  - square_id (`any`) *(optional)*
 
 #### Returns
 Predictions object for all the given buildings, with bag id as key, and prediction results as values, with the following format:
-- `bag_id` (`object`)
-  - `heat` (`number`) *(optional)*
-  - `cool` (`number`) *(optional)*
-  - `elec` (`number`) *(optional)*
-  - `gas` (`number`) *(optional)*
-  - `co2` (`number`) *(optional)*
-  - `under` (`number`) *(optional)*
-  - `over` (`number`) *(optional)*
+- bag_id (`object`)
+  - heat (`number`) *(optional)*
+  - cool (`number`) *(optional)*
+  - elec (`number`) *(optional)*
+  - gas (`number`) *(optional)*
+  - co2 (`number`) *(optional)*
+  - under (`number`) *(optional)*
+  - over (`number`) *(optional)*
 
   - retrofit (`object`) *(optional)*
     - passive (`object`) : ...as in the body...
@@ -94,8 +91,8 @@ Predictions object for all the given buildings, with bag id as key, and predicti
 Gets a matplotlib 3D visualization of the IDF of the building.
 
 #### Query Parameters
-- `user_id` (query, `string`)
-- `bag_id` (query, `integer`)
+- user_id (query, `string`)
+- bag_id (query, `integer`)
 
 #### Responses
 An image of the matplotlib plot, mimetype `image/png`.
