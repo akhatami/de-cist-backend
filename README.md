@@ -22,7 +22,7 @@ For Windows:
 Gets the retrofitted buildings for a particular user.
 
 #### Parameters
-- `user_id` (query, `string`) *(required)*
+- `user_id` (query, `string`)
 
 #### Returns
 Building GeoJSON features of buildings retrofitted before by the user.
@@ -96,8 +96,8 @@ Predictions object for all the given buildings, with bag id as key, and predicti
 Gets a matplotlib 3D visualization of the IDF of the building.
 
 #### Query Parameters
-- `user_id` (query, `string`) *(required)*
-- `bag_id` (query, `integer`) *(required)*
+- `user_id` (query, `string`)
+- `bag_id` (query, `integer`)
 
 #### Responses
 An image of the matplotlib plot, mimetype `image/png`.
