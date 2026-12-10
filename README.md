@@ -28,7 +28,7 @@ Building GeoJSON features of buildings retrofitted before by the user.
 ---
 
 ### `POST` `/api/buildings/`
-**Get Buildings**
+Gets the buildings within square, while injecting them with retrofit information specific to the particular user.
 
 #### Query Parameters
 - user_id (query, `string`)
@@ -38,12 +38,12 @@ Building GeoJSON features of buildings retrofitted before by the user.
   - square_id (`number`) *(optional)*
 
 #### Returns
-Building GeoJSON features within the square.
+Building GeoJSON features within the square, with additional feature properties injected.
 
 ---
 
 ### `GET` `/api/reset/`
-**Reset User**
+Resets data of this particular user by clearing their cache.
 
 #### Query Parameters
 - user_id (query, `string`)
