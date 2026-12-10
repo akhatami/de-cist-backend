@@ -65,7 +65,7 @@ The following items are cached:
 - Buildings that are broken are remembered in `broken_buildings_cache`.
 
 > [!WARNING]  
-> The IDF cache is system-dependent, due to some annoying hard-coded absolute file paths in the retrpred module. This means that for now, pre-caching has to be run on the system where the application will run.
+> The IDF cache is system-dependent, due to some annoying absolute IDF file paths from `geomeppy` in the retrpred module. This means that for now, pre-caching has to be run on the system where the application will run.
 
 ## Scripts
 
