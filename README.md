@@ -9,7 +9,7 @@ For Windows:
 1. Install uv: https://docs.astral.sh/uv/getting-started/installation/
 2. Install [EnergyPlus 23.1.0](https://github.com/NatLabRockies/EnergyPlus/releases/tag/v23.1.0)
 3. Go to the project root folder and use `uv sync`.
-4. Manually add the bundled `retrpred` package as well: `uv install ./retrpred`
+4. Manually add the bundled `retrpred` package as well: `uv add ./retrpred`
 5. Launch the backend using `uv run fastapi dev`
 
 ## Project Structure
