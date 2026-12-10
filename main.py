@@ -2,7 +2,7 @@ from typing import Literal, Optional
 from fastapi import FastAPI, Response
 import geopandas as gpd
 import json
-# from pyogrio import set_gdal_config_options
+
 from precache import create_init_record, default_cooling, default_heating
 from pydantic import BaseModel
 from shapely import Polygon, convex_hull
@@ -26,10 +26,12 @@ from contextlib import asynccontextmanager
 
 from util import BigCache, cache_root, get_initialized_idf, get_niemann
 
+
+# Models.
 class ActiveRetrofit(BaseModel):
     name: str
     retro_type: Literal['heating', 'cooling']
-    params: None | dict[str, float] = None
+    params: None | dict[str, float] = None  # NOTE: Currently unused.
 
 
 class PassiveRetrofit(BaseModel):
@@ -48,6 +50,7 @@ class PredictRequest(BaseModel):
     square_id: None | int = None
 
 
+# Setup app and data loader.
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.gdf = load_data()
@@ -57,7 +60,7 @@ app = FastAPI(lifespan=lifespan)
 
 
 
-caches: dict[str, Cache] = dict()
+caches: dict[str, Cache] = {}
 
 base_prediction_cache = BigCache(cache_root / 'prediction')
 broken_buildings_cache = BigCache(cache_root / 'broken')
@@ -65,29 +68,22 @@ pure_building_cache = BigCache(cache_root / 'pure_buildings')
 pred_existence = set(base_prediction_cache.iterkeys())
 broken = set(broken_buildings_cache.iterkeys())
 
+# Used for quickly checking whether niemann data exists for some building.
 niemann_existence = {int(x.replace('"','')) for y in nieman_data['BAG Pand ID'].dropna().apply(lambda x : x[1:-1].split(',')) for x in y}
 
-
+# Initialize IDD.
 iddfile  = "C:/EnergyPlusV23-1-0/Energy+.idd"
 IDF.setiddname(iddfile)
 
+# TODO: Remove, also from get_idf and get_initialized_idf. Simply pass 1 to retrpred backend.
 n_sim=1
 
 
-
-
-# NOTE: Discovered several fairly large problems that prevent this from working:
-#       - IDF has several class attributes that get set, that act as caches. By loading the IDF
-#         from a pickle this is circumvented, and thus the whole ordeal crashes when looking for
-#         these class attributes. Of course, it is kinda bad that there is no fallback for this that
-#         initializes these caches on the fly, but oh well.
-#         
-#       - Secondly, the whole IDF thing works with files... That get saved... That's most definitely
-#         not going to be thread safe. It seems that geomeppy supports file handles though, so we can use
-#         BytesIO objects, and those can possibly also be used for memoization.
-#         
-#         
-#         Maybe a quick workaround for now is just to copy memoized IDFs?
+# Retrieve user cache.
+def user_cache(user_id: str):
+    if user_id not in caches:
+        caches[user_id] = Cache(cache_root / user_id)
+    return caches[user_id]
 
 
 @app.get("/api/hello")
@@ -95,44 +91,27 @@ def hello( user_id: str ):
     _ = user_cache(user_id)
     return {"Hello": user_id}
 
-def user_cache(user_id: str):
-    if user_id not in caches:
-        caches[user_id] = Cache(cache_root / user_id)
-        # # Initialize some values
-        # caches[user_id][""]
-    return caches[user_id]
-
-# @router.post("/items/")
-# def create_item(item: Item):
-#     return {"message": "Item created"}
-
 
 @app.get("/api/retrofits/")
 def get_retrofitted_buildings(user_id: str):
     cache = user_cache(user_id)
     if cache:
-        # indices = list(f"{x:0>16}" for x in cache.iterkeys())
-        # buildings = app.state.gdf.loc[indices]
         return json.dumps({k:cache[k] for k in cache if "retrofit" in cache[k]})
-    return "{}"  # TODO: Check whether this is sensible.
+    return "{}"
 
 
 @app.post("/api/buildings/")
 def get_buildings(req: BuildingsRequest,  user_id: str):
-    # clipped = gdf_wgs84.clip(Polygon(req.coordinates))
     broken = set(broken_buildings_cache.iterkeys())
+    # Use convex hull to deal with nonsensical shapes.
     indices: set[int] = {x for x in app.state.gdf.index[app.state.gdf.sindex.query(convex_hull(Polygon(req.coordinates)), predicate="intersects")]}
-    # print('??', indices)
     indices &= niemann_existence
     indices -= broken
     print("Getting buildings...", indices)
+
     # Perform checks against Niemann data and exclude.
     exclude = set()
-    
-    for idx in indices:
-        # bag_pand_id = f"{idx:0>16}"
-        # building_data = nieman_data[nieman_data['BAG Pand ID'] == bag_pand_id] # querying the data for the specific building unit
-        # bag_adres_id = building_data['BAG Adres ID'].values[0] if not building_data.empty else None     
+    for idx in indices:   
         building_data = get_niemann(idx)
         if building_data is not None:
             print(f"checking {idx}", building_data['Nieman Typologie'], np.array([9, 10, 11, 12]), building_data['Nieman Typologie'] in np.array([9, 10, 11, 12]) )
@@ -144,14 +123,10 @@ def get_buildings(req: BuildingsRequest,  user_id: str):
     intersected: gpd.GeoDataFrame = app.state.gdf.loc[list(indices-exclude)]
 
 
-    # print(len(indices), len(broken), len(indices-broken))
     # Add predicted features:
     ucache = user_cache(user_id)
-
     for idx in indices:
-
         print(idx, type(idx))
-        # print(set(user_cache(user_id).iterkeys()))
         init: dict[str, float] = base_prediction_cache.get(idx, {})
         user: dict[str, float] = ucache.get(int(idx), {})
         if int(idx) not in pure_building_cache:
@@ -194,51 +169,45 @@ def get_buildings(req: BuildingsRequest,  user_id: str):
 
 @app.get("/api/reset/")
 def reset_user(user_id: str):
-    user_cache(user_id).clear()
+    _ = user_cache(user_id).clear()
+
 
 @app.post("/api/predict/")
 def get_predictions(req: PredictRequest,  user_id: str):
     res = {}
-    print("setting up")
-    # Default to 1 year of sim
+    print("Setting up...")
+
+    # Default to 1 year of simulation (first one is initial state, second year is the simulated year).
     building_lifetime = 2
 
-    # Put together retrofit plan
+    # Put together retrofit plan.
     components = ["wall", "roof", "floor", "window", "heating_system", "cooling_system", "inf_rate"]
     retrofit_plan: dict[str, list[str|float]] = {component: ["do_nothing"] * 2 for component in components}
     for k in req.r_package.values:
         retrofit_plan[k][1] = f"retrofit_{req.r_package.values[k]}"
 
-        # NOTE: Temporary exception, as it otherwise breaks..
+        # NOTE: Temporary exception for retrpred, as it otherwise breaks..
         if k == "window":
             retrofit_plan[k][1] = f"retrofit_{int(req.r_package.values[k])}"
 
-    # NOTE: Not necessary. The defaults are already obtained from "create_init_record",
-    #       and the frontend only sends deviations from the default. The only important thing
-    #       is that these defaults get synced between the two somehow.
-    # 
-    # retrofit_plan["heating_system"][1] = f"retrofit_{default_heating['heating_system']}"
-    # retrofit_plan["cooling_system"][1] = f"retrofit_{default_cooling['cooling_system']}"
 
     for retrofit in req.r_active:
         system = f"{retrofit.retro_type}_system"
         retrofit_plan[system][1] = retrofit.name
         print("setting", system, "to", retrofit.name)
-        # NOTE: Not sure if/where this actually needs to be set, but we have it just in case.
+
+        # NOTE: Currently these params get hardcoded to specific values during precaching.
         # if retrofit.params:
         #     for k in retrofit.params:
         #         retrofit_plan[k][1] = retrofit.params[k]
 
 
-
     cache = user_cache(user_id)
     for bag_id in req.buildings:
-        # print("INPUT:", idf, building, records_init_singleb, building_lifetime, retrofit_plan)
         if req.r_package.name !=  None or req.r_active:
-            print("getting IDF")
+            print("Getting IDF")
             (idf, building, records_init_singleb) = get_initialized_idf(bag_id, n_sim)
             
-            # print("creating initial recrd")
             init_rec  = [create_init_record(building)]
 
             print("INITIAL STATE:")
@@ -246,10 +215,10 @@ def get_predictions(req: PredictRequest,  user_id: str):
             print("RETROFIT TO APPLY:")
             print(retrofit_plan)
 
-            print("predicting..")
+            print("Predicting...")
             rec = function_make_input_vector_and_predict_over_time(idf, building, init_rec, building_lifetime, retrofit_plan)[-1]
             # print("OUTPUT:", recs)
-            print("pred finished!")
+            print("Prediction finished!")
             # recs = function_make_input_vector_and_predict(idf, building, records_init_singleb)[0]  # For now, just take the first.
             heating = rec['heating_dem_m2']
             cooling = rec['cooling_dem_m2']
@@ -259,15 +228,10 @@ def get_predictions(req: PredictRequest,  user_id: str):
             under = rec["avg_underheat_hours"]
             over = rec["avg_overheat_hours"]
 
-            # Unify this somehow... We either use zero-prefixed strings, or we use integers
-            # fixed_bag_id = f"{bag_id:0>16}"
             original: dict[str, float] | None = base_prediction_cache.get(bag_id, None)
 
-            # if original and "cooling_demand" in original and "heating_demand" in original:
-            #     res[bag_id] |= {"delta": {"heating_demand": heating-original["heating_demand"], "cooling_demand": cooling-original["cooling_demand"]}}
-
             preds: dict = {"heat": heating, "cool":cooling, "elec": elec,"gas": gas,"co2": co2, "under": under, "over": over}
-            print("predicted", preds)
+            print("Predicted:", preds)
         else:
             preds: dict = {}
         

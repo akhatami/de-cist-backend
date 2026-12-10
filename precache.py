@@ -1,4 +1,3 @@
-
 import time
 
 from requests import HTTPError
@@ -80,7 +79,6 @@ if __name__ == '__main__':
 
     def precache(idx, building):
 
-        # counter += 1
         tries = 0
         print(f"{idx:>16} | ", '[.] Pre-caching')
         if idx in pred_existence:
