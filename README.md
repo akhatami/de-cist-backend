@@ -26,6 +26,26 @@ The main files used by the backend consist of:
 .
 ```
 
+## Data
+The data is loaded from the `data` folder. The expected format is that of BAG, exported using [QGIS](https://qgis.org/). This will produce five files per dataset, of the extensions: 
+- `*.shp`: The geometry.
+- `*.dbf`: Feature attributes.
+- `*.shx`: Linking index for geometry and feature attributes.
+- `*.cpg`: Codepage, for character encoding.
+- `*.prj`: Coordinate reference system.
+
+As such, all five files are important for correct loading of a particular dataset.
+
+The dataloader expects at the very least the `identifica` key to be present, which should corresponds to a building's [Bag Pand ID](https://www.digitaleoverheid.nl/overzicht-van-alle-onderwerpen/stelsel-van-basisregistraties/10-basisregistraties/bag/). This key is preserved in the combined dataframe, but the value is parsed and converted to an integer, instead of a string.
+
+> [!WARNING]  
+> All loaded data is converted from `EPSG:28992` to `EPSG:4326`, so there is an underlying assumption that the data uses `EPSG:28992`. For regions outside of Rotterdam, this likely does _not_ hold.
+
+> [!WARNING]  
+> The dataloader simply concatenates the different dataframes that result from reading the shapefiles, as such it does not support overlapping regions.
+
+
+
 ## Caching
 
 The project relies heavily on caching for performance. These caches are located in the home folder by default: `~/de-cist`.
