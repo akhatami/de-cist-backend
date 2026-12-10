@@ -29,14 +29,26 @@ The main files used by the backend consist of:
 ```
 
 ## Data
-The data is loaded from the `data` folder. The expected format is that of BAG, exported using [QGIS](https://qgis.org/). This will produce five files per dataset, of the extensions: 
+The data is loaded from the `data` folder. The expected format is that of 3DBAG, exported using [QGIS](https://qgis.org/). 
+
+These are the instructions for obtaining the appropriate data:
+1. Go to the 3DBAG [download page](https://3dbag.nl/en/download)
+2. Select the tiles that you want.
+3. Download as GPKG, which gives a .gpkg.gz zipped file
+4. Unzip the .gpkg.gz file to obtain the .gpkg file within
+5. Load this .gpkg in QGIS, e.g. by dragging it onto the map
+6. Select the "pand_" layer you want to export under the layers, which contains the buildings
+7. Rightclick -> Export -> Save Features As...
+8. Select `shp` (Shapefile)
+
+This will produce five files per dataset, of the extensions: 
 - `*.shp`: The geometry.
 - `*.dbf`: Feature attributes.
 - `*.shx`: Linking index for geometry and feature attributes.
 - `*.cpg`: Codepage, for character encoding.
 - `*.prj`: Coordinate reference system.
 
-As such, all five files are important for correct loading of a particular dataset.
+All five files are important for correct loading of a particular dataset, and must be present.
 
 The dataloader expects at the very least the `identifica` key to be present, which should corresponds to a building's [Bag Pand ID](https://www.digitaleoverheid.nl/overzicht-van-alle-onderwerpen/stelsel-van-basisregistraties/10-basisregistraties/bag/). This key is preserved in the combined dataframe, but the value is parsed and converted to an integer, instead of a string.
 
@@ -82,6 +94,10 @@ Simply run it using `uv run python precache.py`.
 ### converter.py
 
 Quick and dirty way to convert geojson files into the right format. Modify the script as needed and then run it using `uv run python converter.py <path_to_geojson>`. It will create its output in the same folder, with a suffix (`_wgs84` by default).
+
+## Development
+
+The FastAPI dev server hot-reloads any modifications that are made to the code. Along with that, there is also the option to launch a Jupyterlab notebook that uses the retrpred module as a kernel, allowing you to experiment with the prediction backend and explore its outputs. You can launch this using `jupyter.bat`.
 
 ## Deployment
 
