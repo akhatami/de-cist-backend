@@ -1,6 +1,6 @@
 # DE-CIST Backend
 
-A FastAPI backend application.
+A [FastAPI](https://fastapi.tiangolo.com/) backend application.
 
 ## Quick Start
 
@@ -184,9 +184,9 @@ Simply run it using `uv run python precache.py`.
 
 Quick and dirty way to convert geojson files into the right format. Modify the script as needed and then run it using `uv run python converter.py <path_to_geojson>`. It will create its output in the same folder, with a suffix (`_wgs84` by default).
 
-## Development
+### jupyter.bat
 
-The FastAPI dev server hot-reloads any modifications that are made to the code. Along with that, there is also the option to launch a Jupyterlab notebook that uses the retrpred module as a kernel, allowing you to experiment with the prediction backend and explore its outputs. You can launch this using `jupyter.bat`.
+There is also the option to launch a Jupyterlab notebook that uses the retrpred module as a kernel, allowing you to experiment with the prediction backend and explore its outputs. You can launch this using `jupyter.bat`.
 
 ## Deployment
 
