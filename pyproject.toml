@@ -127,6 +127,7 @@ dependencies = [
     "wandb==0.28.1",
     "wcwidth>=0.9.2",
     "webencodings==0.5.1",
+    "torch"
 ]
 
 [dependency-groups]
