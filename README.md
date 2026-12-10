@@ -14,7 +14,6 @@ For Windows:
 
 ## API
 
-The API has the following routes:
 
 
 
