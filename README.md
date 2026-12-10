@@ -37,7 +37,6 @@ Building GeoJSON features of buildings retrofitted before by the user.
 - `user_id` (query, `string`)
 
 #### Request Body
-**`BuildingsRequest`**
   - `coordinates` (`array[array[number, number]]`) 
   - `square_id` (`number`) *(optional)*
 
@@ -61,7 +60,6 @@ Gets the predictions for the given buildings. If there is nothing to predict, e.
 - `user_id` (query, `string`)
 
 #### Request Body
-**`PredictRequest`**
   - `buildings` (`array`)
   - `r_package` (`object`)
     - `name` (`string | null`)
