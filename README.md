@@ -12,6 +12,100 @@ For Windows:
 4. Manually add the bundled `retrpred` package as well: `uv add ./retrpred`
 5. Launch the backend using `uv run fastapi dev`
 
+## API
+
+The API has the following routes:
+
+
+
+
+### `GET` `/api/retrofits/`
+Gets the retrofitted buildings for a particular user.
+
+#### Parameters
+- `user_id` (query, `string`) *(required)*
+
+#### Returns
+Building GeoJSON features of buildings retrofitted before by the user.
+
+
+---
+
+### `POST` `/api/buildings/`
+**Get Buildings**
+
+#### Query Parameters
+- `user_id` (query, `string`)
+
+#### Request Body
+**`BuildingsRequest`**
+  - `coordinates` (`array[array[number, number]]`) 
+  - `square_id` (`number`) *(optional)*
+
+#### Returns
+Building GeoJSON features within the square.
+
+---
+
+### `GET` `/api/reset/`
+**Reset User**
+
+#### Query Parameters
+- `user_id` (query, `string`)
+
+---
+
+### `POST` `/api/predict/`
+Gets the predictions for the given buildings. If there is nothing to predict, e.g. in the case of default settings for the predictions, then no predictions values are returned. The front-end interprets this as a reset for those buildings.
+
+#### Query Parameters
+- `user_id` (query, `string`)
+
+#### Request Body
+**`PredictRequest`**
+  - `buildings` (`array`)
+  - `r_package` (`object`)
+    - `name` (`string | null`)
+    - `values` (`object[string, number]`)
+  - `r_active` (`array[object]`)
+    - `name` (`string`)
+    - `retro_type` (`"heating" | "cooling"`)
+    - `params` (`object[string, number]`) *(optional)*
+  - `square_id` (`any`) *(optional)*
+
+#### Returns
+Predictions object for all the given buildings, with bag id as key, and prediction results as values, with the following format:
+- `bag_id` (`object`)
+  - `heat` (`number`) *(optional)*
+  - `cool` (`number`) *(optional)*
+  - `elec` (`number`) *(optional)*
+  - `gas` (`number`) *(optional)*
+  - `co2` (`number`) *(optional)*
+  - `under` (`number`) *(optional)*
+  - `over` (`number`) *(optional)*
+
+  - retrofit (`object`) *(optional)*
+    - passive (`object`) : ...as before...
+    - active (`array[object]`) : ...as before...
+
+  - square_id (`number`) *(optional)*
+- ...
+
+---
+
+#### `GET` `/api/idf/`
+Gets a matplotlib 3D visualization of the IDF of the building.
+
+#### Query Parameters
+- `user_id` (query, `string`) *(required)*
+- `bag_id` (query, `integer`) *(required)*
+
+#### Responses
+An image of the matplotlib plot, mimetype `image/png`.
+
+
+
+
 ## Project Structure
 
 The main files used by the backend consist of:
@@ -77,6 +171,7 @@ The following items are cached:
 - The buildings that are output from `get_idf` are cached separately in `pure_building_cache` for additional speed in situations where nothing else is needed.
 - The initial predictions in `base_prediction_cache`.
 - Buildings that are broken are remembered in `broken_buildings_cache`.
+- User data, e.g. what they have retrofitted so far. Resides in individual caches per user id, the `user_cache` method is used to retrieve/read them.
 
 > [!WARNING]  
 > The IDF cache is system-dependent, due to some annoying absolute IDF file paths from `geomeppy` in the retrpred module. This means that for now, pre-caching has to be run on the system where the application will run.
