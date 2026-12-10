@@ -1,0 +1,75 @@
+# DE-CIST Backend
+
+A FastAPI backend application.
+
+## Quick Start
+
+For Windows:
+
+1. Install uv: https://docs.astral.sh/uv/getting-started/installation/
+2. Install [EnergyPlus 23.1.0](https://github.com/NatLabRockies/EnergyPlus/releases/tag/v23.1.0)
+3. Go to the project root folder and use `uv sync`.
+4. Manually add the bundled `retrpred` package as well: `uv install ./retrpred`
+5. Launch the backend using `uv run fastapi dev`
+
+## Project Structure
+
+The main files used by the backend consist of:
+
+```bash
+├─ main.py # Main application and entry point.
+├─ dataloader.py # Responsible module for loading and converting the GeoJSON data.
+├─ precache.py # Script and module that precaches the prediction and building data.
+├─ util.py # Mostly caching utilities.
+.
+.
+.
+```
+
+## Caching
+
+The project relies heavily on caching for performance. These caches are located in the home folder by default: `~/de-cist`.
+
+The caching mechanism uses the excellent `diskcache` library: https://grantjenks.com/docs/diskcache/tutorial.html
+
+Diskcache uses sqlite under the hood, and is able to handle concurrent reads and writes safely. It also comes with decorators for automatically caching functions, along with configurable expiration dates if needed.
+
+In this project, diskcache is used as a permanent data store. For that purpose, it has been configured to a limit of 50GB, but this can be increased further in `util.py`.
+
+The following items are cached:
+
+- The `get_niemann` function.
+- The `get_idf` function (this one is the biggest), which caches the IDF, the building class, and the initial random sample records (unused).
+- The buildings that are output from `get_idf` are cached separately in `pure_building_cache` for additional speed in situations where nothing else is needed.
+- The initial predictions in `base_prediction_cache`.
+- Buildings that are broken are remembered in `broken_buildings_cache`.
+
+> [!WARNING]  
+> The IDF cache is system-dependent, due to some annoying hard-coded absolute file paths in the retrpred module. This means that for now, pre-caching has to be run on the system where the application will run.
+
+## Scripts
+
+The project comes with some runnable tools/scripts.
+
+### precache.py
+
+Used for precaching all the prediction and building data. It uses joblib to spin up a bunch of threads that go through everything, skipping buildings that do not meet certain criteria such as when they do not have Niemann data defined for them.
+
+Simply run it using `uv run python precache.py`.
+
+### converter.py
+
+Quick and dirty way to convert geojson files into the right format. Modify the script as needed and then run it using `uv run python converter.py <path_to_geojson>`. It will create its output in the same folder, with a suffix (`_wgs84` by default).
+
+## Deployment
+
+FastAPI comes bundled with uvicorn. You may launch a production server using the following command:
+
+```
+uv run fastapi run --workers 8 main.py
+```
+
+This will run a server with 8 worker processes.
+
+> [!WARNING]  
+> Every process loads its own copy of the GeoJSON data and the model weights. This is fine on powerful deployment systems, but use with caution for local development.
