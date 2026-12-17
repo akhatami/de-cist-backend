@@ -9,6 +9,7 @@ import torch.nn as nn
 import torch.optim as optim
 
 import json
+from functools import lru_cache
 from pathlib import Path
 
 from INP_idf_functions.woon_functions_distr2 import map_archetype
@@ -16,6 +17,7 @@ from INP_idf_functions.woon_functions_distr2 import map_archetype
 file_path = Path(__file__).resolve().parent.parent
 
 
+@lru_cache(maxsize=1)  # Reading these from disk takes longer than a prediction.
 def load_models():
 
     class NeuralNet_3_Ln_2DBottleneck(nn.Module):
