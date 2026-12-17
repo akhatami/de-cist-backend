@@ -1,8 +1,7 @@
 import pandas as pd
 
 from gen_building_class import Building
-from OUT_functions.output_predict2 import load_models, predict_heating, heating_consumption, predict_cooling, cooling_consumption, predict_overheat_underheat
-from INP_idf_functions.woon_functions_distr2 import map_archetype
+from OUT_functions.output_predict2 import load_models, make_one_hot_features, predict_heating, heating_consumption, predict_cooling, cooling_consumption, predict_overheat_underheat
 import numpy as np
 
 def function_make_input_vector_and_predict(idf, building, records):
@@ -18,20 +17,16 @@ def function_make_input_vector_and_predict(idf, building, records):
     # Update 3DBAG data based on the data from the IDF recreation
     building.update_geometric_data(idf)
 
-    # Create one-hot encoded and geometric dataframes
-    one_hot_features = (0,) * 5
+    # Create geometric dataframe
     geom_features = ["idf_num_floors", "pp_ht_floor", "pp_orientation", "idf_total_floor_area", "idf_exposed_wall_area",
                         "idf_compact_ratio", "idf_adiab_wall_area", "idf_ground_floor_area", "idf_window_area", "lighting", "electrical_equipment", "people"]
     df_geom = pd.DataFrame([[building.n_num_floor, building.pp_ht_floor, building.pp_orientation, building.n_total_floor_area,
                                 building.bag_area_walls_exp, building.pp_compactness_ratio, building.bag_area_walls_adiab,
                                 building.bag_ground_floor_area, building.pp_window_area, building.n_total_floor_area*building.watts_per_zone,
                                 building.n_total_floor_area*building.watts_per_zone, building.n_total_floor_area * 0.035]], columns=geom_features)
-    df_one_hot = pd.DataFrame([one_hot_features], columns=["archetype_mapped_1", "archetype_mapped_2", "archetype_mapped_3", "archetype_mapped_6", "archetype_mapped_7"])
-    archetype_mapped = map_archetype(building.n_archetype)
     if building.n_archetype in [9, 10, 11, 12]:
         print("Gallery house", building.bag_adres_id)
 
-    df_one_hot[f"archetype_mapped_{archetype_mapped}"] = 1
     
     year = 0
     records_res = []
@@ -41,10 +36,7 @@ def function_make_input_vector_and_predict(idf, building, records):
         ins_features = ["r_wall_ins", "r_roof_ins", "r_floor_ins", "u_window", "shgc", "inf_rate_q4", "boiler_eff", "hp_cop", "dx_cop"]
         df_ins = pd.DataFrame([[record["r_wall_ins"], record["r_roof_ins"], record["r_floor_ins"], record["u_window"], record["shgc"], record["inf_rate"]/1.847, 
                     record["boiler_eff"], record["hp_cop"], record["dx_cop"]]], columns=ins_features)
-        df_one_hot[["heat_system_type_gas_boiler", "heat_system_type_heat_pump", "heat_system_type_district_heating",
-                            "heat_system_type_no_heating", "cool_system_type_no_cooling", "cool_system_type_dx_airco"]] = 0
-        df_one_hot[f"heat_system_{record['heating_system']}"] = 1
-        df_one_hot[f"cool_system_{record['cooling_system']}"] = 1
+        df_one_hot = make_one_hot_features(building.n_archetype, record['heating_system'], record['cooling_system'])
 
         df = pd.concat([df_one_hot, df_geom, df_ins], axis=1)
 
