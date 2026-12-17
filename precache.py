@@ -1,21 +1,25 @@
 import time
 
-from urllib.error import HTTPError  # retrpred fetches 3DBAG with urllib.request.urlopen, which raises this
 from retrpred.src.INP_idf_functions.get_retrofit_data2 import get_initial_r_values
-from retrpred.src.INP_idf_functions.woon_functions_distr2 import map_archetype
 from util import BigCache
 
 import warnings
 warnings.filterwarnings("ignore")
+
+# Folder of the baseline predictions. Rename it whenever the model or its inputs change, so old results are not reused.
+# 'prediction' held results based on the wrong archetype's insulation and infiltration values (#16).
+BASELINE_CACHE = "prediction_v2"
 
 default_cooling = {"cooling_system":"no_cooling", "dx_cop": 4}
 default_heating = {"heating_system": "gas_boiler", "boiler_eff": 0.95, "hp_cop": 5}
 
 def create_init_record(building):
     init_rec = {}
-    mapped_archetype = map_archetype(building.n_archetype)
+    # NOTE: These tables are keyed by the Nieman typology (2-21), not by the grouped archetype of `map_archetype` (1-6).
     for component in ["inf_rate","r_wall_ins","r_floor_ins","r_roof_ins","u_window","shgc"]:
-        init_rec[component] = get_initial_r_values(mapped_archetype, component)
+        init_rec[component] = get_initial_r_values(building.n_archetype, component)
+        if init_rec[component] is None:
+            raise ValueError(f"No initial {component} for Nieman typology {building.n_archetype}")
 
     init_rec |= default_cooling
     init_rec |= default_heating
@@ -45,8 +49,12 @@ def create_init_record(building):
 
 
 if __name__ == '__main__':
+    import argparse
     import sys
 
+    parser = argparse.ArgumentParser(description="Precache the building models and baseline predictions.")
+    parser.add_argument("--redo-errored", action="store_true", help="also retry buildings that failed before")
+    args = parser.parse_args()
 
     print("Loading Geomeppy...")
     from geomeppy import IDF
@@ -60,7 +68,7 @@ if __name__ == '__main__':
     from retrpred.src.surr_function_make_input_vector_and_predict import (
         function_make_input_vector_and_predict,
     )
-    from util import cache_root, get_idd_path, get_initialized_idf, get_niemann
+    from util import cache_root, get_idd_path, get_initialized_idf, has_typology, is_network_error
     from tqdm_joblib import tqdm_joblib
     from tqdm import tqdm
 
@@ -68,7 +76,7 @@ if __name__ == '__main__':
 
     gdf = load_data()
 
-    base_prediction_cache = BigCache(cache_root / 'prediction')
+    base_prediction_cache = BigCache(cache_root / BASELINE_CACHE)
     broken_buildings_cache = BigCache(cache_root / 'broken')
     pred_existence = set(base_prediction_cache.iterkeys())
     niemann_existence = {x for y in nieman_data['BAG Pand ID'].dropna().apply(lambda x : x[1:-1].split(',')) for x in y}
@@ -84,12 +92,15 @@ if __name__ == '__main__':
         if idx in pred_existence:
             print(f"{idx:>16} | ", "[o] Already calculated")
             return
-        # TODO: Add option to skip this in commandline args, e.g. --redo-errored
-        if idx in broken_buildings_cache:
+        if idx in broken_buildings_cache and not args.redo_errored:
             print(f"{idx:>16} | ", "[s] Errored before, skipping")
             return
         if f'"{idx:0>16}"' not in niemann_existence:
             print(f"{idx:>16} | ", "[n] Skipping, no niemann data available for", f'"{idx:0>16}"')
+            return
+        if not has_typology(idx):
+            print(f"{idx:>16} | ", "[n] Skipping, no Nieman typology (usually not a home)")
+            broken_buildings_cache.pop(idx)  # Older versions stored these as broken.
             return
         while tries < 5:
             try:
@@ -109,22 +120,23 @@ if __name__ == '__main__':
                 # Also set the pure building cache.
                 pure_building_cache.set(idx, building)
 
-                # Also precache the niemann data.
-                _ = get_niemann(idx)
-
+                broken_buildings_cache.pop(idx)
                 print(f"{idx:>16} | ", "[s] SUCCESS")
                 break
-            except HTTPError as e:
-                print(f"{idx:>16} | ", f"[?] HTTPError from BAG server ({type(e).__name__, e}), retrying in a bit...")
-                tries += 1
-                time.sleep(3)
             except KeyboardInterrupt:
                 print("Exiting...")
                 sys.exit()
             except Exception as e:
+                if is_network_error(e):
+                    print(f"{idx:>16} | ", f"[?] Could not reach BAG server ({type(e).__name__, e}), retrying in a bit...")
+                    tries += 1
+                    time.sleep(3)
+                    continue
                 print(f"{idx:>16} | ", "[!] Could not process building", type(e).__name__, e)
                 broken_buildings_cache.set(idx, f"{type(e).__name__}: {e}");
                 break
+        else:
+            print(f"{idx:>16} | ", "[!] Gave up after 5 tries, run precache.py again later")
 
     from joblib import Parallel, delayed
     with tqdm_joblib(tqdm(desc="Precaching", total=len(gdf.index))) as progress_bar:

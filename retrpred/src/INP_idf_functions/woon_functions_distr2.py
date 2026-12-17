@@ -110,6 +110,21 @@ def get_typical_retrofits(comp_index):
     retrofit_sets = [r_wall_retrofits, r_roof_retrofits, r_floor_retrofits, u_glazing_retrofits, shgc_glazing_retrofits, infiltration_retrofits]
     return retrofit_sets[comp_index]  
 
+def spread_over_years(n_years, prob_older, prob_last_5):
+    """Probability per year of installation: `prob_last_5` spread over the last 5 years, `prob_older` over the years before.
+
+    A building from the last 5 years has no years before that, so then everything belongs to the years it does have.
+    """
+    distr = np.zeros(n_years)
+    n_recent = min(5, n_years)
+    n_older = n_years - n_recent
+    if n_older == 0:
+        prob_older, prob_last_5 = 0, prob_older + prob_last_5
+    else:
+        distr[:n_older] = prob_older / n_older
+    distr[n_older:] = prob_last_5 / n_recent
+    return distr
+
 def get_ins_type_age(comp_index, df_probs_component, df_probs_ad_ins, df_probs_last_5, archetype, year_cat, energy_label, constr_year):
 
     r_retrofits = get_typical_retrofits(comp_index)
@@ -128,7 +143,6 @@ def get_ins_type_age(comp_index, df_probs_component, df_probs_ad_ins, df_probs_l
     #Distribution degradation year
     bin_size_year = 1
     n_bins_year = int((2026-constr_year)/bin_size_year)
-    year_distr = np.zeros(n_bins_year+1)
 
     #Distribution ageing factor
     bin_size_agf = 0.05
@@ -155,9 +169,13 @@ def get_ins_type_age(comp_index, df_probs_component, df_probs_ad_ins, df_probs_l
         pos_ins = int(ins/bin_size_ins)
         initial_insulation_distr[pos_ins] = prob
 
-    year_distr[0] = probs_ad_ins_status[0]
-    year_distr[1:-5] = (probs_ad_ins_status[1]*probs_last_5_wall_status[0])/(len(year_distr[1:-5]))
-    year_distr[-5:] = (probs_ad_ins_status[1]*probs_last_5_wall_status[1])/5
+    # Year 0 is the construction itself; insulation can only have been added in the years after it.
+    if n_bins_year == 0:
+        year_distr = np.array([1.0])
+    else:
+        year_distr = np.concatenate([[probs_ad_ins_status[0]],
+                                     spread_over_years(n_bins_year, probs_ad_ins_status[1]*probs_last_5_wall_status[0],
+                                                       probs_ad_ins_status[1]*probs_last_5_wall_status[1])])
     
     ageing_factor = np.load(file_path / "INP_transitions_initial_probs" / "09_12_2025_init_ageing_factor_ins.npz")    
     age_factor = ageing_factor["arr0"]
@@ -262,8 +280,6 @@ def get_heat_system_type_age(archetype, year_cat, energy_label, df_probs_heating
     # Distribution degradation year gas boiler, heat pump
     bin_size_year = 1
     n_bins_year = int((2026-constr_year)/bin_size_year)
-    year_distr_gas_boiler = np.zeros(n_bins_year+1)
-    year_distr_heatpump = np.zeros(n_bins_year+1)
 
     if (math.isnan(energy_label)==False) and (energy_label != 99):
         probs_heating_status=df_probs_heating.loc[archetype, year_cat, energy_label].iloc[:,1].values
@@ -280,10 +296,8 @@ def get_heat_system_type_age(archetype, year_cat, energy_label, df_probs_heating
         probs_last5_heatpump = [np.mean([df_probs_last_5.loc[archetype, year_cat,i+1, 5] for i in range(12)]), 
                                                             np.mean([df_probs_last_5.loc[archetype, year_cat,i+1, 5] for i in range(12)])]
 
-    year_distr_gas_boiler[0:-5] = (probs_last5_gas_boiler[1])/(len(year_distr_gas_boiler[0:-5]))
-    year_distr_gas_boiler[-5:] = (probs_last5_gas_boiler[0])/(len(year_distr_gas_boiler[-5:]))
-    year_distr_heatpump[0:-5] = (probs_last5_heatpump[1])/(len(year_distr_heatpump[0:-5]))
-    year_distr_heatpump[-5:] = (probs_last5_heatpump[0])/(len(year_distr_heatpump[-5:])) 
+    year_distr_gas_boiler = spread_over_years(n_bins_year+1, probs_last5_gas_boiler[1], probs_last5_gas_boiler[0])
+    year_distr_heatpump = spread_over_years(n_bins_year+1, probs_last5_heatpump[1], probs_last5_heatpump[0])
 
     return (probs_heating_status, year_distr_gas_boiler, year_distr_heatpump)
 
@@ -352,7 +366,6 @@ def glaz_type_age(archetype, year_cat, energy_label, constr_year, df_probs_u, df
     #Distribution degradation year
     bin_size_year = 1
     n_bins_year = int((2026-constr_year)/bin_size_year)
-    year_distr_u = np.zeros(n_bins_year+1) 
 
     if (math.isnan(energy_label)==False) and (energy_label != 99):
         probs_u_status = df_probs_u.loc[archetype, year_cat, energy_label].iloc[:, 1].values
@@ -369,8 +382,7 @@ def glaz_type_age(archetype, year_cat, energy_label, constr_year, df_probs_u, df
     dknow = probs_u_status[-1]/4
     probs_u_status = [x + dknow for x in probs_u_status[:-1]] 
 
-    year_distr_u[0:-5] = (probs_last_5_u_status[1])/(len(year_distr_u[0:-5]))
-    year_distr_u[-5:] = (probs_last_5_u_status[0])/(len(year_distr_u[-5:]))  
+    year_distr_u = spread_over_years(n_bins_year+1, probs_last_5_u_status[1], probs_last_5_u_status[0])
 
     per_arg_u = np.arange(0, 1.05, step=0.05)
     per_arg_u = per_arg_u[::-1]
