@@ -1,5 +1,7 @@
 # DE-CIST Backend
 
+[![Tests](https://github.com/datarefinerylab/de-cist-backend/actions/workflows/tests.yml/badge.svg?branch=master)](https://github.com/datarefinerylab/de-cist-backend/actions/workflows/tests.yml)
+
 A [FastAPI](https://fastapi.tiangolo.com/) backend application.
 
 ## Quick Start
@@ -12,6 +14,14 @@ For Windows:
 4. Launch the backend using `uv run fastapi dev`
 
 The EnergyPlus IDD file is expected at `C:/EnergyPlusV23-1-0/Energy+.idd`. If EnergyPlus is installed elsewhere (or you are not on Windows), set the `ENERGYPLUS_IDD` environment variable to the path of `Energy+.idd`. The backend (and `precache.py`) refuses to start with a clear error if the file does not exist.
+
+## Tests
+
+```
+uv run pytest
+```
+
+The tests need no EnergyPlus, shapefiles, network or precached data, and never touch `~/de-cist`. They run on every pull request and on every push to `master` (`.github/workflows/tests.yml`).
 
 ## API
 
@@ -153,7 +163,7 @@ The dataloader expects at the very least the `identifica` key to be present, whi
 
 ## Caching
 
-The project relies heavily on caching for performance. These caches are located in the home folder by default: `~/de-cist`.
+The project relies heavily on caching for performance. These caches are located in the home folder by default: `~/de-cist`. Set the `DE_CIST_CACHE` environment variable to use another folder.
 
 The caching mechanism uses the excellent `diskcache` library: https://grantjenks.com/docs/diskcache/tutorial.html
 

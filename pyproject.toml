@@ -17,7 +17,7 @@ dependencies = [
     "click==8.4.2",
     "colorama>=0.4.6",
     "comm>=0.2.3",
-    "contourpy==1.3.2",
+    "contourpy==1.3.3",
     "cycler==0.12.1",
     "debugpy>=1.8.22",
     "decorator>=5.3.1",
@@ -62,7 +62,7 @@ dependencies = [
     "nbsphinx==0.9.8",
     "nest-asyncio2>=1.7.4",
     "networkx==3.4.2",
-    "numpy==2.2.6",
+    "numpy==2.3.5",
     "packaging==26.0",
     "pandas==2.3.3",
     "pandocfilters==1.5.1",
@@ -84,7 +84,6 @@ dependencies = [
     "pyparsing==3.3.2",
     "pypoly2tri==0.0.3",
     "pyproj>=3.8.0",
-    "pytest==9.1.1",
     "python-dateutil>=2.9.0.post0",
     "pytz==2026.3.post1",
     "pywin32>=312",
@@ -133,8 +132,17 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "httpx>=0.28.1",
     "ipykernel>=7.4.0",
+    "pytest==9.1.1",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.uv]
+# Without Visual Studio, building numpy from source on Windows gives a version that crashes on import.
+no-build-package = ["numpy"]
 
 [tool.uv.sources]
 retrpred = { path = "retrpred", editable = true }
