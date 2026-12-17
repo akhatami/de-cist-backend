@@ -1,13 +1,16 @@
 import os
+from http.client import HTTPException
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 
+import pandas as pd
 from diskcache import Cache
 
 from retrpred.src.gen_function_make_geometry_idf_sample_initial import (
     make_geometry_idf_sample_distr,
 )
 from retrpred.src.ep_function_make_enriched_idf import make_enriched_idf
-from retrpred.src.niemann import nieman_data
+from retrpred.src.niemann import get_representative_unit
 
 
 
@@ -36,20 +39,26 @@ def get_idd_path() -> str:
 cache_root = Path(os.environ.get("DE_CIST_CACHE", "~/de-cist")).expanduser()
 cache_root.mkdir(exist_ok=True, parents=True)
 building_cache = BigCache(cache_root / 'buildings')
-niemann_cache = BigCache(cache_root / 'niemann')
 pure_building_cache = BigCache(cache_root / 'pure_buildings')
 
 
 
-@niemann_cache.memoize()
+def is_network_error(e: Exception) -> bool:
+    """Whether fetching from 3DBAG failed in a way that says nothing about the building, so a retry may work."""
+    if isinstance(e, HTTPError):
+        return e.code == 429 or e.code >= 500
+    return isinstance(e, (URLError, ConnectionError, TimeoutError, HTTPException))
+
+
 def get_niemann(bag_id: int):
-    bag_pand_id = f'["{bag_id:0>16}"]'
-    building_data = nieman_data[nieman_data['BAG Pand ID'] == bag_pand_id] # querying the data for the specific building unit
-    bag_adres_id = building_data['BAG Adres ID'].values[0] if not building_data.empty else None     
-    building_data = nieman_data[nieman_data['BAG Adres ID'] == bag_adres_id] # querying the data for the specific building unit
-    if len(building_data.index):
-        return building_data.iloc[0]
-    return None
+    return get_representative_unit(f'["{bag_id:0>16}"]')
+
+
+def has_typology(bag_id: int) -> bool:
+    """Whether the building has a Nieman typology. Without one (e.g. shops, offices) it cannot be modelled."""
+    unit = get_niemann(bag_id)
+    return unit is not None and pd.notna(unit['Nieman Typologie'])
+
 
 @building_cache.memoize()
 def get_idf(bag_id: int, n_sim: int):

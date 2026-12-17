@@ -83,8 +83,7 @@ def get_samples(rows, n_sim):
         probs = group["prob"].to_numpy()
         
         if not np.isclose(probs.sum(), 1.0):
-            print(group)
-            break
+            raise ValueError(f"Probabilities of '{value_type}' in year {year} sum to {probs.sum()}, not 1")
 
         drawn = rng.choice(values, size=n_sim, p=probs)
 

@@ -4,7 +4,7 @@ from fastapi import FastAPI, HTTPException, Response
 import geopandas as gpd
 import json
 
-from precache import create_init_record, default_cooling, default_heating
+from precache import BASELINE_CACHE, create_init_record, default_cooling, default_heating
 from pydantic import AfterValidator, BaseModel, model_validator
 from shapely import Polygon, convex_hull
 from pathlib import Path
@@ -28,7 +28,7 @@ import numpy as np
 from dataloader import load_data
 from contextlib import asynccontextmanager
 
-from util import BigCache, cache_root, get_idd_path, get_initialized_idf, get_niemann
+from util import BigCache, cache_root, get_idd_path, get_initialized_idf, get_niemann, is_network_error
 
 
 def _validate_user_id(value: str) -> str:
@@ -95,7 +95,7 @@ app = FastAPI(lifespan=lifespan)
 
 caches: dict[str, Cache] = {}
 
-base_prediction_cache = BigCache(cache_root / 'prediction')
+base_prediction_cache = BigCache(cache_root / BASELINE_CACHE)
 broken_buildings_cache = BigCache(cache_root / 'broken')
 pure_building_cache = BigCache(cache_root / 'pure_buildings')
 pred_existence = set(base_prediction_cache.iterkeys())
@@ -146,9 +146,12 @@ def get_buildings(req: BuildingsRequest,  user_id: UserId):
     exclude = set()
     for idx in indices:   
         building_data = get_niemann(idx)
-        if building_data is not None:
+        # Without a row or a typology (e.g. shops, offices) there is no model for the building.
+        if building_data is None or np.isnan(building_data['Nieman Typologie']):
+            exclude.add(idx)
+        else:
             print(f"checking {idx}", building_data['Nieman Typologie'], np.array([9, 10, 11, 12]), building_data['Nieman Typologie'] in np.array([9, 10, 11, 12]) )
-            if not np.isnan(building_data['Nieman Typologie']) and int(building_data['Nieman Typologie']) in [9, 10, 11, 12]:
+            if int(building_data['Nieman Typologie']) in [9, 10, 11, 12]:
                 exclude.add(idx)
             gebruiksdoel = building_data['Gebruiksdoel']
             if not isinstance(gebruiksdoel, str):
@@ -171,6 +174,11 @@ def get_buildings(req: BuildingsRequest,  user_id: UserId):
                 pure_building_cache[int(idx)] = get_initialized_idf(int(idx), n_sim)[1]
                 
             except Exception as e:
+                if is_network_error(e):
+                    # Leave the building out of this response, but do try it again next time.
+                    print(f"Could not reach 3DBAG for '{idx}': {type(e).__name__}: {e}")
+                    broken.add(idx)
+                    continue
                 print(f"Could not retrieve idf/building for '{idx}', marking as broken.")
                 broken_buildings_cache[int(idx)] = f"{type(e).__name__}: {e}"
                 broken.add(idx)

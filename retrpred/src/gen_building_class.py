@@ -10,7 +10,7 @@ from INP_idf_functions.modify_idf_for_simulation2 import add_ventilation_from_wi
 from INP_idf_functions.modify_idf_for_simulation2 import add_schedules, add_people_lighting_equipment, create_temperature_schedule_type_limits, add_output_variables, add_simulation_control, assign_constructions_to_surfaces, make_eplaunch_options
 from INP_idf_functions.modify_idf_for_simulation2 import add_heating_and_cooling_system
 from INP_idf_functions.get_retrofit_data2 import update_construction_materials, get_initial_r_values, get_retrofits
-from niemann import nieman_data
+from niemann import get_representative_unit
 
 building_model_cache = {}
 
@@ -88,11 +88,9 @@ class Building:
 
     """Querying bag_adres_id from bag_pand_id using Nieman database"""
     def get_bag_adres_id(self, bag_pand_id):
-        building_data = nieman_data[nieman_data['BAG Pand ID'] == bag_pand_id] # querying the data for the specific building unit
+        unit = get_representative_unit(bag_pand_id)
 
-        bag_adres_id = building_data['BAG Adres ID'].values[0] if not building_data.empty else None
-
-        return bag_adres_id  
+        return unit['BAG Adres ID'] if unit is not None else None
 
     def load_building_data(self, bag_adres_id): 
         self.bag_adres_id = bag_adres_id   
