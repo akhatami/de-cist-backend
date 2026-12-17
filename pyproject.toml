@@ -84,7 +84,6 @@ dependencies = [
     "pyparsing==3.3.2",
     "pypoly2tri==0.0.3",
     "pyproj>=3.8.0",
-    "pytest==9.1.1",
     "python-dateutil>=2.9.0.post0",
     "pytz==2026.3.post1",
     "pywin32>=312",
@@ -133,8 +132,13 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "httpx>=0.28.1",
     "ipykernel>=7.4.0",
+    "pytest==9.1.1",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
 
 [tool.uv.sources]
 retrpred = { path = "retrpred", editable = true }

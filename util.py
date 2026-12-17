@@ -32,7 +32,8 @@ def get_idd_path() -> str:
     return path
 
 
-cache_root = Path('~/de-cist').expanduser()
+# Where all caches live: $DE_CIST_CACHE, or ~/de-cist.
+cache_root = Path(os.environ.get("DE_CIST_CACHE", "~/de-cist")).expanduser()
 cache_root.mkdir(exist_ok=True, parents=True)
 building_cache = BigCache(cache_root / 'buildings')
 niemann_cache = BigCache(cache_root / 'niemann')

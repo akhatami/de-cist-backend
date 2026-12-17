@@ -429,7 +429,6 @@ dependencies = [
     { name = "pyparsing" },
     { name = "pypoly2tri" },
     { name = "pyproj" },
-    { name = "pytest" },
     { name = "python-dateutil" },
     { name = "pytz" },
     { name = "pywin32" },
@@ -478,7 +477,9 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "httpx" },
     { name = "ipykernel" },
+    { name = "pytest" },
 ]
 
 [package.metadata]
@@ -562,7 +563,6 @@ requires-dist = [
     { name = "pyparsing", specifier = "==3.3.2" },
     { name = "pypoly2tri", specifier = "==0.0.3" },
     { name = "pyproj", specifier = ">=3.8.0" },
-    { name = "pytest", specifier = "==9.1.1" },
     { name = "python-dateutil", specifier = ">=2.9.0.post0" },
     { name = "pytz", specifier = "==2026.3.post1" },
     { name = "pywin32", specifier = ">=312" },
@@ -610,7 +610,11 @@ requires-dist = [
 ]
 
 [package.metadata.requires-dev]
-dev = [{ name = "ipykernel", specifier = ">=7.4.0" }]
+dev = [
+    { name = "httpx", specifier = ">=0.28.1" },
+    { name = "ipykernel", specifier = ">=7.4.0" },
+    { name = "pytest", specifier = "==9.1.1" },
+]
 
 [[package]]
 name = "debugpy"
