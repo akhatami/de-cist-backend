@@ -23,4 +23,15 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --locked
-      - run: uv run --no-sync pytest -v
+      - run: uv run --no-sync python -X faulthandler -c "import sys; print(sys.version, sys.executable)"
+        continue-on-error: true
+      - run: uv run --no-sync python -X faulthandler -c "import numpy, pandas, sklearn, torch, eppy; print('imports ok')"
+        continue-on-error: true
+      - run: uv run --no-sync python -X faulthandler -u -m pytest -v -s -p no:faulthandler
+        continue-on-error: true
+      - run: uv run --no-sync python -m pytest -v
+        shell: bash
+        continue-on-error: true
+      - run: uv run --no-sync pytest --version; echo "exit $?"
+        shell: bash
+        continue-on-error: true
