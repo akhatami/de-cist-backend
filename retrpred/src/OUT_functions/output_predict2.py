@@ -11,6 +11,8 @@ import torch.optim as optim
 import json
 from pathlib import Path
 
+from INP_idf_functions.woon_functions_distr2 import map_archetype
+
 file_path = Path(__file__).resolve().parent.parent
 
 
@@ -119,6 +121,26 @@ def load_models():
     output_scaler_over_under = joblib.load(file_path / "OUT_models"/"Comfort"/"pred_comfort_output_scaler_5848.pkl")
 
     return model_heat_dem_pred, input_scaler_heatdem, output_scaler_heatdem, model_cool_dem_pred, input_scaler_cooldem, output_scaler_cooldem, model_poly3_elec_cool_regr, model_over_under_pred, input_scaler_over_under, output_scaler_over_under
+
+# Archetype group (see map_archetype) -> the number the models were trained with. The training data
+# (training/building_database_training_final.zip) numbers the apartment groups 6 and 7 instead of 4 and 5.
+MODEL_ARCHETYPE = {1: 1, 2: 2, 3: 3, 4: 6, 5: 7}
+HEATING_SYSTEMS = ["gas_boiler", "heat_pump", "district_heating", "no_heating"]
+COOLING_SYSTEMS = ["no_cooling", "dx_airco"]
+
+def make_one_hot_features(n_archetype, heating_system, cooling_system):
+    """One row with the archetype and system flags, named as in the models' *_meta.json files."""
+    flags = {f"archetype_mapped_{i}": 0 for i in MODEL_ARCHETYPE.values()}
+    flags |= {f"heat_system_type_{s}": 0 for s in HEATING_SYSTEMS}
+    flags |= {f"cool_system_type_{s}": 0 for s in COOLING_SYSTEMS}
+
+    active = [f"archetype_mapped_{MODEL_ARCHETYPE.get(map_archetype(n_archetype))}",
+              f"heat_system_type_{heating_system}", f"cool_system_type_{cooling_system}"]
+    for name in active:
+        if name not in flags:  # A flag the models don't know would silently be ignored.
+            raise ValueError(f"The models have no input '{name}' (Nieman typology {n_archetype})")
+        flags[name] = 1
+    return pd.DataFrame([flags])
 
 def predict_heating(df, model, input_scaler, output_scaler, device="cpu"):
     
